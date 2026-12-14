@@ -1,8 +1,8 @@
 {
   "status": "OFFLINE",
   "players": 0,
-  "maxPlayers": 40,
-  "track": "Watkins Glen International",
-  "layout": "GP Inner Loop | GP Inner Loop Time Attack",
-  "updated": "2026-12-14T23:22:21Z"
+  "maxPlayers": 36,
+  "track": "Circuit de Spa Francorchamps",
+  "layout": "GP | GP Time Attack",
+  "updated": "2026-12-14T23:27:25Z"
 }
