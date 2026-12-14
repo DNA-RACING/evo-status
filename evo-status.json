@@ -1,8 +1,8 @@
 {
   "status": "ONLINE",
   "players": 0,
-  "maxPlayers": 20,
-  "track": "Kyalami",
-  "layout": "GP | GP Race",
-  "updated": "2026-12-14T23:07:13Z"
+  "maxPlayers": 34,
+  "track": "Fuji Speedway",
+  "layout": "GP | GP Time Attack",
+  "updated": "2026-12-14T23:12:16Z"
 }
