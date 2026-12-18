@@ -5,49 +5,70 @@ on:
     - cron: "*/10 * * * *"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   heartbeat:
     runs-on: ubuntu-latest
     steps:
-      - name: Check evo-status.json freshness
+      - name: Checkout (needs write access for alert-state commit)
+        uses: actions/checkout@v4
+
+      - name: Check evo-status.json freshness and alert (max 3, >=15 min apart)
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_HEARTBEAT_TOPIC }}
         run: |
-          MAX_AGE_SEC=900   # 15 min staleness threshold
+          MAX_AGE_SEC=900            # staleness threshold: 15 min
+          MIN_ALERT_GAP=900          # min seconds between alerts: 15 min
+          MAX_ALERTS=3
+          STATE=.heartbeat-state     # LAST_ALERT_EPOCH|COUNT
           URL="https://raw.githubusercontent.com/DNA-RACING/evo-status/main/evo-status.json"
-          JSON=$(curl -sf -m 20 "$URL") || { echo "fetch failed"; exit 1; }
-          UPDATED=$(python3 -c "
+          JSON=$(curl -sf -m 20 "$URL") || { echo "fetch failed (possibly GitHub-side) - silent"; exit 0; }
+          AGE=$(python3 -c "
           import json,sys,datetime
           d=json.load(sys.stdin)
-          ts=d.get('updated') or d.get('timestamp') or d.get('last_update')
-          if not ts:
-              print('NO-TIMESTAMP-FIELD'); sys.exit(2)
-          # tolerate several formats
+          ts=d.get('updated') or ''
           ts=ts.replace('Z','+00:00')
-          try:
-              t=datetime.datetime.fromisoformat(ts)
-          except ValueError:
-              print('UNPARSEABLE', ts); sys.exit(2)
-          if t.tzinfo is None:
-              t=t.replace(tzinfo=datetime.timezone.utc)
-          age=(datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()
-          print(int(age))
-          ")
-          echo "age_seconds=$UPDATED"
-          case "$UPDATED" in
-            ''|*[!0-9]*)
-              echo "non-numeric age - aborting silently to avoid false alarms"
-              exit 0
-              ;;
-          esac
-          if [ "$UPDATED" -gt "$MAX_AGE_SEC" ]; then
-            MINS=$(( UPDATED / 60 ))
-            echo "STALE: $MINS minutes"
-            curl -s -m 15 \
-              -H "Priority: high" -H "Tags: skull" \
-              -H "Title: pi5b SILENT for $MINS+ min - check the machine" \
-              -d "EVO-status heartbeat missed. Last update $MINS min ago. Possible: power cut, card death, hang, or router/internet outage at home. EVO website still shows stale data (graceful)." \
-              "https://ntfy.sh/$NTFY_TOPIC"
-          else
-            echo "fresh ($UPDATED s old) - all good, no notification"
+          t=datetime.datetime.fromisoformat(ts)
+          print(int((datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()))
+          ") || { echo "parse failed - silent (avoid false alarms)"; exit 0; }
+          echo "age_seconds=$AGE"
+          if [ "$AGE" -le "$MAX_AGE_SEC" ]; then
+            # fresh: reset state if it exists
+            if [ -f "$STATE" ]; then
+              COUNT=$(cut -d|x27 -f2 "$STATE" 2>/dev/null || echo 0)
+              if [ "$COUNT" != "0" ]; then
+                echo "0|0" > "$STATE"
+                git config user.name "pi5b-heartbeat"; git config user.email "actions@dna-racing.local"
+                git add "$STATE" && git commit -m "heartbeat: back online, counter reset" && git push || { git pull --rebase && git push; }
+              fi
+            fi
+            echo "fresh - all good, no notification"
+            exit 0
           fi
+          NOW=$(date +%s)
+          LAST=0; COUNT=0
+          [ -f "$STATE" ] && { LAST=$(cut -d|x27 -f1 "$STATE"); COUNT=$(cut -d|x27 -f2 "$STATE"); }
+          GAP=$(( NOW - LAST ))
+          if [ "$COUNT" -ge "$MAX_ALERTS" ]; then
+            echo "stale but alert limit ($MAX_ALERTS) reached - staying silent"
+            exit 0
+          fi
+          if [ "$GAP" -lt "$MIN_ALERT_GAP" ]; then
+            echo "stale but last alert $GAP s ago (< $MIN_ALERT_GAP) - silent"
+            exit 0
+          fi
+          NEWCOUNT=$(( COUNT + 1 ))
+          MINS=$(( AGE / 60 ))
+          curl -s -m 15 \
+            -H "Priority: high" -H "Tags: skull" \
+            -H "Title: pi5b SILENT for $MINS+ min (alert $NEWCOUNT/$MAX_ALERTS) - check the machine" \
+            -d "EVO-status heartbeat missed. Last update $MINS min ago. Possible: power cut, card death, hang, or home-internet outage. Max $MAX_ALERTS alerts, then silence until the Pi returns." \
+            "https://ntfy.sh/$NTFY_TOPIC"
+          echo "$NOW|$NEWCOUNT" > "$STATE"
+          git config user.name "pi5b-heartbeat"; git config user.email "actions@dna-racing.local"
+          git add "$STATE"
+          git commit -m "heartbeat: alert $NEWCOUNT/$MAX_ALERTS at $MINS min staleness"
+          git pull --rebase --quiet || true
+          git push || git pull --rebase && git push
