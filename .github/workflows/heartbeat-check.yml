@@ -15,7 +15,7 @@ jobs:
       - name: Checkout (needs write access for alert-state commit)
         uses: actions/checkout@v4
 
-      - name: Check evo-status.json freshness and alert (max 3, >=15 min apart)
+      - name: Check evo-status.json freshness and alert
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_HEARTBEAT_TOPIC }}
         run: |
@@ -28,28 +28,35 @@ jobs:
           AGE=$(python3 -c "
           import json,sys,datetime
           d=json.load(sys.stdin)
-          ts=d.get('updated') or ''
-          ts=ts.replace('Z','+00:00')
+          ts=d.get(XUPDX) or XX
+          ts=ts.replace(XZX,XPLUS00X)
           t=datetime.datetime.fromisoformat(ts)
           print(int((datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()))
-          ") || { echo "parse failed - silent (avoid false alarms)"; exit 0; }
+          ".replace("XUPDX", chr(39)+"updated"+chr(39)).replace("XX", chr(39)+chr(39)).replace("XZX", chr(39)+"Z"+chr(39)).replace("XPLUS00X", chr(39)+"+00:00"+chr(39))) || { echo "parse failed - silent (avoid false alarms)"; exit 0; }
           echo "age_seconds=$AGE"
           if [ "$AGE" -le "$MAX_AGE_SEC" ]; then
-            # fresh: reset state if it exists
+            # fresh: if we alerted during the outage, announce recovery (max 1)
             if [ -f "$STATE" ]; then
-              COUNT=$(cut -d|x27 -f2 "$STATE" 2>/dev/null || echo 0)
+              COUNT=$(cut -d|' -f2 "$STATE" 2>/dev/null || echo 0)
               if [ "$COUNT" != "0" ]; then
                 echo "0|0" > "$STATE"
                 git config user.name "pi5b-heartbeat"; git config user.email "actions@dna-racing.local"
-                git add "$STATE" && git commit -m "heartbeat: back online, counter reset" && git push || { git pull --rebase && git push; }
+                git add "$STATE"
+                git commit -m "heartbeat: back online, counter reset" -q
+                git push -q || { git pull --rebase -q; git push -q; }
+                curl -s -m 15 \
+                  -H "Priority: high" -H "Tags: check_mark_button" \
+                  -H "Title: pi5b is BACK ONLINE (was silent, $COUNT alert(s) sent)" \
+                  -d "Heartbeat fresh again. The Pi resumed publishing evo-status. If the outage was unplanned, the Pi itself will have pushed its own reboot report earlier." \
+                  "https://ntfy.sh/$NTFY_TOPIC"
               fi
             fi
-            echo "fresh - all good, no notification"
+            echo "fresh - all good"
             exit 0
           fi
           NOW=$(date +%s)
           LAST=0; COUNT=0
-          [ -f "$STATE" ] && { LAST=$(cut -d|x27 -f1 "$STATE"); COUNT=$(cut -d|x27 -f2 "$STATE"); }
+          [ -f "$STATE" ] && { LAST=$(cut -d|' -f1 "$STATE"); COUNT=$(cut -d|' -f2 "$STATE"); }
           GAP=$(( NOW - LAST ))
           if [ "$COUNT" -ge "$MAX_ALERTS" ]; then
             echo "stale but alert limit ($MAX_ALERTS) reached - staying silent"
@@ -69,6 +76,6 @@ jobs:
           echo "$NOW|$NEWCOUNT" > "$STATE"
           git config user.name "pi5b-heartbeat"; git config user.email "actions@dna-racing.local"
           git add "$STATE"
-          git commit -m "heartbeat: alert $NEWCOUNT/$MAX_ALERTS at $MINS min staleness"
-          git pull --rebase --quiet || true
-          git push || git pull --rebase && git push
+          git commit -m "heartbeat: alert $NEWCOUNT/$MAX_ALERTS at $MINS min staleness" -q
+          git pull --rebase -q 2>/dev/null || true
+          git push -q || { git pull --rebase -q; git push -q; }
