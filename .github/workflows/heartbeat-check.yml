@@ -30,7 +30,7 @@ jobs:
           if [ "$AGE" -le "$MAX_AGE_SEC" ]; then
             # fresh: if we alerted during the outage, announce recovery (max 1)
             if [ -f "$STATE" ]; then
-              COUNT=$(cut -d|' -f2 "$STATE" 2>/dev/null || echo 0)
+              COUNT=0; [ -f "$STATE" ] && read -r _ COUNT < "$STATE"
               if [ "$COUNT" != "0" ]; then
                 echo "0|0" > "$STATE"
                 git config user.name "pi5b-heartbeat"; git config user.email "actions@dna-racing.local"
@@ -49,7 +49,7 @@ jobs:
           fi
           NOW=$(date +%s)
           LAST=0; COUNT=0
-          [ -f "$STATE" ] && { LAST=$(cut -d|' -f1 "$STATE"); COUNT=$(cut -d|' -f2 "$STATE"); }
+          [ -f "$STATE" ] && read -r LAST COUNT < "$STATE"
           GAP=$(( NOW - LAST ))
           if [ "$COUNT" -ge "$MAX_ALERTS" ]; then
             echo "stale but alert limit ($MAX_ALERTS) reached - staying silent"
