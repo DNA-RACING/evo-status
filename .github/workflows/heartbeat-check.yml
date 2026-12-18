@@ -25,14 +25,7 @@ jobs:
           STATE=.heartbeat-state     # LAST_ALERT_EPOCH|COUNT
           URL="https://raw.githubusercontent.com/DNA-RACING/evo-status/main/evo-status.json"
           JSON=$(curl -sf -m 20 "$URL") || { echo "fetch failed (possibly GitHub-side) - silent"; exit 0; }
-          AGE=$(python3 -c "
-          import json,sys,datetime
-          d=json.load(sys.stdin)
-          ts=d.get(XUPDX) or XX
-          ts=ts.replace(XZX,XPLUS00X)
-          t=datetime.datetime.fromisoformat(ts)
-          print(int((datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()))
-          ".replace("XUPDX", chr(39)+"updated"+chr(39)).replace("XX", chr(39)+chr(39)).replace("XZX", chr(39)+"Z"+chr(39)).replace("XPLUS00X", chr(39)+"+00:00"+chr(39))) || { echo "parse failed - silent (avoid false alarms)"; exit 0; }
+          AGE=$(python3 .github/workflows/age.py <<< "$JSON") || { echo "parse failed - silent (avoid false alarms)"; exit 0; }
           echo "age_seconds=$AGE"
           if [ "$AGE" -le "$MAX_AGE_SEC" ]; then
             # fresh: if we alerted during the outage, announce recovery (max 1)
