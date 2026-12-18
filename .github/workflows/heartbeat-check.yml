@@ -1,0 +1,53 @@
+name: pi5b heartbeat check
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check evo-status.json freshness
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_HEARTBEAT_TOPIC }}
+        run: |
+          MAX_AGE_SEC=900   # 15 min staleness threshold
+          URL="https://raw.githubusercontent.com/DNA-RACING/evo-status/main/evo-status.json"
+          JSON=$(curl -sf -m 20 "$URL") || { echo "fetch failed"; exit 1; }
+          UPDATED=$(python3 -c "
+          import json,sys,datetime
+          d=json.load(sys.stdin)
+          ts=d.get('updated') or d.get('timestamp') or d.get('last_update')
+          if not ts:
+              print('NO-TIMESTAMP-FIELD'); sys.exit(2)
+          # tolerate several formats
+          ts=ts.replace('Z','+00:00')
+          try:
+              t=datetime.datetime.fromisoformat(ts)
+          except ValueError:
+              print('UNPARSEABLE', ts); sys.exit(2)
+          if t.tzinfo is None:
+              t=t.replace(tzinfo=datetime.timezone.utc)
+          age=(datetime.datetime.now(datetime.timezone.utc)-t).total_seconds()
+          print(int(age))
+          ")
+          echo "age_seconds=$UPDATED"
+          case "$UPDATED" in
+            ''|*[!0-9]*)
+              echo "non-numeric age - aborting silently to avoid false alarms"
+              exit 0
+              ;;
+          esac
+          if [ "$UPDATED" -gt "$MAX_AGE_SEC" ]; then
+            MINS=$(( UPDATED / 60 ))
+            echo "STALE: $MINS minutes"
+            curl -s -m 15 \
+              -H "Priority: high" -H "Tags: skull" \
+              -H "Title: pi5b SILENT for $MINS+ min - check the machine" \
+              -d "EVO-status heartbeat missed. Last update $MINS min ago. Possible: power cut, card death, hang, or router/internet outage at home. EVO website still shows stale data (graceful)." \
+              "https://ntfy.sh/$NTFY_TOPIC"
+          else
+            echo "fresh ($UPDATED s old) - all good, no notification"
+          fi
