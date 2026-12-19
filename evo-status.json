@@ -1,8 +1,8 @@
 {
   "status": "ONLINE",
-  "players": 0,
+  "players": 2,
   "maxPlayers": 34,
   "track": "Paul Ricard",
-  "layout": "Layout 1A-V2 | Layout 1A-V2 Time Attack",
-  "updated": "2026-12-19T14:04:41Z"
+  "layout": "Layout 1C-V2 | Layout 1C-V2 Time Attack",
+  "updated": "2026-12-19T14:14:45Z"
 }
