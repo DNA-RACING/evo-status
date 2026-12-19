@@ -1,8 +1,8 @@
 {
   "status": "ONLINE",
   "players": 0,
-  "maxPlayers": 36,
-  "track": "Circuit de Spa Francorchamps",
-  "layout": "GP | GP Time Attack",
-  "updated": "2026-12-19T12:59:14Z"
+  "maxPlayers": 34,
+  "track": "Paul Ricard",
+  "layout": "Layout 1A-V2 | Layout 1A-V2 Time Attack",
+  "updated": "2026-12-19T13:09:17Z"
 }
