@@ -1,8 +1,8 @@
 {
-  "status": "ONLINE",
+  "status": "OFFLINE",
   "players": 0,
   "maxPlayers": 25,
   "track": "Suzuka",
   "layout": "GP | GP Race",
-  "updated": "2026-12-25T03:43:56Z"
+  "updated": "2026-12-25T03:49:26Z"
 }
