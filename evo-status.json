@@ -1,8 +1,8 @@
 {
   "status": "ONLINE",
   "players": 2,
-  "maxPlayers": 25,
-  "track": "Suzuka",
+  "maxPlayers": 20,
+  "track": "Kyalami",
   "layout": "GP | GP Race",
-  "updated": "2026-12-26T12:16:26Z"
+  "updated": "2026-12-26T12:21:56Z"
 }
