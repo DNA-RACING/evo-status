@@ -1,8 +1,8 @@
 {
   "status": "ONLINE",
-  "players": 0,
-  "maxPlayers": 34,
-  "track": "Paul Ricard",
-  "layout": "Layout 1C-V2 | Layout 1C-V2 Time Attack",
-  "updated": "2026-12-26T18:43:56Z"
+  "players": 3,
+  "maxPlayers": 5,
+  "track": "Nurburgring",
+  "layout": "Nordschleife | Nordschleife Time Attack",
+  "updated": "2026-12-26T18:49:26Z"
 }
