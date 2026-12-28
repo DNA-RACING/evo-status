@@ -1,8 +1,8 @@
 {
   "status": "ONLINE",
   "players": 0,
-  "maxPlayers": 5,
-  "track": "Nurburgring",
-  "layout": "Nordschleife | Nordschleife Time Attack",
-  "updated": "2026-12-28T11:00:16Z"
+  "maxPlayers": 28,
+  "track": "Road Atlanta",
+  "layout": "GP | GP Time Attack",
+  "updated": "2026-12-28T11:05:26Z"
 }
